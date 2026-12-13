@@ -3,6 +3,7 @@ import { ref } from "vue";
 import type { AppHistory } from "../../src/app/navigation";
 import { useAppNavigation } from "../../src/composables/useAppNavigation";
 import type { LeagueId } from "../../src/plugins/registry";
+import type { CfbPostseasonFilter } from "../../src/domain/cfbCalendar";
 
 function makeHistory(state: unknown = null) {
   return {
@@ -25,6 +26,7 @@ function makeState() {
     viewMode: ref<"scoreboard" | "standings" | "tv-lineup">("scoreboard"),
     week: ref(1),
     seasonType: ref(2),
+    cfbPostseasonFilter: ref<CfbPostseasonFilter>("all"),
     selectedGroup: ref("80"),
     selectedDate: ref("2026-10-24"),
   };
@@ -43,10 +45,14 @@ describe("app navigation composable", () => {
 
     expect(navigation.hasSavedNavigation).toBe(false);
     expect(navigation.initialNavigationEntry.snapshot.league).toBe("nfl");
+    expect(
+      navigation.initialNavigationEntry.snapshot.cfbPostseasonFilter,
+    ).toBe("all");
     const gameEntry = navigation.pushNavigationEntry({
       type: "game",
       eventId: "event-1",
     });
+    expect(gameEntry.snapshot.cfbPostseasonFilter).toBe("all");
     const keptModal = navigation.replaceCurrentNavigationEntry();
     const closedModal = navigation.replaceCurrentNavigationEntry(null);
 
@@ -82,7 +88,34 @@ describe("app navigation composable", () => {
     expect(navigation.hasSavedNavigation).toBe(true);
     expect(state.selectedLeague.value).toBe("nba");
     expect(state.week.value).toBe(4);
+    expect(state.cfbPostseasonFilter.value).toBe("all");
     expect(navigation.initialNavigationEntry.snapshot.modal).toBeNull();
     expect(history.replaceState).toHaveBeenCalledTimes(1);
+  });
+
+  it("restores the selected postseason filter from app history", () => {
+    const history = makeHistory({
+      __sportsScoreboard: {
+        version: 1,
+        index: 0,
+        rootIndex: 0,
+        modalBaseIndex: null,
+        snapshot: {
+          league: "college-football",
+          view: "scoreboard",
+          week: 1,
+          seasonType: 3,
+          cfbPostseasonFilter: "cfp",
+          selectedGroup: "80",
+          selectedDate: "2026-12-18",
+          modal: null,
+        },
+      },
+    });
+    const state = makeState();
+
+    useAppNavigation(state, ["college-football"], "college-football", history);
+
+    expect(state.cfbPostseasonFilter.value).toBe("cfp");
   });
 });

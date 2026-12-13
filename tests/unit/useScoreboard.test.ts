@@ -55,6 +55,49 @@ describe("useScoreboard", () => {
     expect(replaceNavigation).toHaveBeenCalledOnce();
   });
 
+  it("uses live CFB phase metadata instead of a saved regular-season selection", async () => {
+    const selection = createSelection("college-football");
+    selection.week.value = 15;
+    const replaceNavigation = vi.fn();
+    const calendar = [
+      {
+        label: "Regular Season",
+        value: "2",
+        entries: [
+          { label: "Week 1", value: "1" },
+          { label: "Week 15", value: "15" },
+        ],
+      },
+      {
+        label: "Postseason",
+        value: "3",
+        entries: [
+          { label: "Bowls", value: "1" },
+          { label: "CFP", value: "999" },
+        ],
+      },
+    ];
+    const scoreboard = useScoreboard(selection, replaceNavigation, {
+      fetchJson: vi.fn(async () => ({
+        events: [{ id: "bowl-game" }],
+        week: { number: 1 },
+        season: { type: 3 },
+        leagues: [{ slug: "college-football", calendar }],
+      })),
+      isBeforeFootballWeekStart: () => false,
+    });
+
+    await scoreboard.fetchScoreboard(true);
+
+    expect(selection.seasonType.value).toBe(3);
+    expect(selection.week.value).toBe(1);
+    expect(scoreboard.calendar.value).toMatchObject([
+      { label: "Regular Season", value: 2 },
+      { label: "Postseason", value: 3 },
+    ]);
+    expect(replaceNavigation).toHaveBeenCalledOnce();
+  });
+
   it("requests the previous football week before the local week starts", async () => {
     const selection = createSelection("college-football");
     const fetchJson = vi

@@ -8,6 +8,7 @@ import {
   readAppHistoryEntry,
   replaceAppHistoryEntry,
   shouldFetchScoreboardForSportSelection,
+  shouldSyncCfbPhaseOnLaunch,
   shouldResolveWeekOnDashboardEntry,
 } from "../../src/app/navigation";
 import type { AppHistory, AppSnapshot } from "../../src/app/navigation";
@@ -19,6 +20,7 @@ const makeSnapshot = (overrides: Partial<AppSnapshot> = {}): AppSnapshot => ({
   seasonType: 2,
   selectedGroup: "",
   selectedDate: "2026-10-10",
+  cfbPostseasonFilter: "all",
   modal: null,
   ...overrides,
 });
@@ -75,6 +77,12 @@ describe("navigation history helpers", () => {
     expect(
       shouldResolveWeekOnDashboardEntry("standings", "scoreboard", true, false),
     ).toBe(false);
+  });
+
+  it("syncs the CFB phase on app launch, even when navigation was saved", () => {
+    expect(shouldSyncCfbPhaseOnLaunch("college-football", true)).toBe(true);
+    expect(shouldSyncCfbPhaseOnLaunch("nfl", true)).toBe(false);
+    expect(shouldSyncCfbPhaseOnLaunch("college-football", false)).toBe(false);
   });
 
   it("redirects history snapshots away from hidden leagues and closes their modal", () => {

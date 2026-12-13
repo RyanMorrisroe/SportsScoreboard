@@ -12,12 +12,14 @@ import {
   type AppView,
 } from "../app/navigation";
 import type { LeagueId } from "../plugins/registry";
+import type { CfbPostseasonFilter } from "../domain/cfbCalendar";
 
 export interface NavigationStateRefs {
   selectedLeague: Ref<LeagueId>;
   viewMode: Ref<AppView>;
   week: Ref<number>;
   seasonType: Ref<number>;
+  cfbPostseasonFilter: Ref<CfbPostseasonFilter>;
   selectedGroup: Ref<string>;
   selectedDate: Ref<string>;
 }
@@ -34,6 +36,7 @@ export function useAppNavigation(
       view: state.viewMode.value,
       week: state.week.value,
       seasonType: state.seasonType.value,
+      cfbPostseasonFilter: state.cfbPostseasonFilter.value,
       selectedGroup: state.selectedGroup.value,
       selectedDate: state.selectedDate.value,
       modal,
@@ -65,6 +68,8 @@ export function useAppNavigation(
   state.viewMode.value = initialNavigationEntry.snapshot.view;
   state.week.value = initialNavigationEntry.snapshot.week;
   state.seasonType.value = initialNavigationEntry.snapshot.seasonType;
+  state.cfbPostseasonFilter.value =
+    initialNavigationEntry.snapshot.cfbPostseasonFilter ?? "all";
   state.selectedGroup.value = initialNavigationEntry.snapshot.selectedGroup;
   state.selectedDate.value = initialNavigationEntry.snapshot.selectedDate;
 

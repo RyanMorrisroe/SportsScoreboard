@@ -488,12 +488,18 @@
 
         <!-- FOOTBALL WEEK CHANGER CONTROLS -->
         <div
-          v-if="leagueBehavior?.schedule.mode === 'week'"
+          v-if="leagueBehavior?.schedule.mode === 'week' && !isCfbPostseason"
           class="flex items-center bg-zinc-950 border border-zinc-800 rounded-xl px-2 py-1 h-[38px]"
         >
           <button
             @click="adjustWeek(-1)"
-            class="text-zinc-400 hover:text-white px-3 font-bold text-lg h-full"
+            :disabled="!canAdjustWeek(-1)"
+            :class="
+              canAdjustWeek(-1)
+                ? 'text-zinc-400 hover:text-white'
+                : 'cursor-not-allowed text-zinc-700'
+            "
+            class="px-3 font-bold text-lg h-full"
           >
             -
           </button>
@@ -503,10 +509,65 @@
           >
           <button
             @click="adjustWeek(1)"
-            class="text-zinc-400 hover:text-white px-3 font-bold text-lg h-full"
+            :disabled="!canAdjustWeek(1)"
+            :class="
+              canAdjustWeek(1)
+                ? 'text-zinc-400 hover:text-white'
+                : 'cursor-not-allowed text-zinc-700'
+            "
+            class="px-3 font-bold text-lg h-full"
           >
             +
           </button>
+        </div>
+
+        <div
+          v-if="isCfbPostseason"
+          class="flex items-center bg-zinc-950 border border-zinc-800 p-1 rounded-xl h-[38px]"
+          aria-label="Postseason games"
+        >
+          <button
+            @click="setCfbPostseasonFilter('all')"
+            :aria-pressed="cfbPostseasonFilter === 'all'"
+            :class="
+              cfbPostseasonFilter === 'all'
+                ? 'bg-zinc-800 text-white'
+                : 'text-zinc-500'
+            "
+            class="px-3 rounded-lg text-xs font-bold transition-all"
+          >
+            ALL
+          </button>
+          <button
+            @click="setCfbPostseasonFilter('bowls')"
+            :aria-pressed="cfbPostseasonFilter === 'bowls'"
+            :class="
+              cfbPostseasonFilter === 'bowls'
+                ? 'bg-zinc-800 text-amber-500'
+                : 'text-zinc-500'
+            "
+            class="px-3 rounded-lg text-xs font-bold transition-all"
+          >
+            BOWLS
+          </button>
+          <button
+            @click="setCfbPostseasonFilter('cfp')"
+            :aria-pressed="cfbPostseasonFilter === 'cfp'"
+            :class="
+              cfbPostseasonFilter === 'cfp'
+                ? 'bg-zinc-800 text-violet-300'
+                : 'text-zinc-500'
+            "
+            class="px-3 rounded-lg text-xs font-bold transition-all"
+          >
+            CFP
+          </button>
+          <span
+            v-if="cfbPostseasonDateRange"
+            class="px-2 text-[10px] text-zinc-500"
+          >
+            {{ cfbPostseasonDateRange }}
+          </span>
         </div>
 
         <!-- FOOTBALL SEASON TYPE SEGMENT CONTROLLER -->
@@ -515,18 +576,22 @@
           class="flex bg-zinc-950 border border-zinc-800 p-1 rounded-xl h-[38px]"
         >
           <button
-            @click="setSeasonType(2)"
+            @click="setSeasonType(cfbRegularSeasonType)"
             :class="
-              seasonType === 2 ? 'bg-zinc-800 text-white' : 'text-zinc-500'
+              seasonType === cfbRegularSeasonType
+                ? 'bg-zinc-800 text-white'
+                : 'text-zinc-500'
             "
             class="px-3 rounded-lg text-xs font-bold transition-all"
           >
             REG
           </button>
           <button
-            @click="setSeasonType(3)"
+            @click="setSeasonType(cfbPostseasonType)"
             :class="
-              seasonType === 3 ? 'bg-zinc-800 text-amber-500' : 'text-zinc-500'
+              seasonType === cfbPostseasonType
+                ? 'bg-zinc-800 text-amber-500'
+                : 'text-zinc-500'
             "
             class="px-3 rounded-lg text-xs font-bold transition-all"
           >
@@ -1263,12 +1328,26 @@
     </section>
 
     <div v-else class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+      <p
+        v-if="isCfbPostseason && visibleGames.length === 0"
+        class="col-span-full rounded-xl border border-zinc-800 bg-zinc-900/70 p-6 text-center text-sm text-zinc-400"
+      >
+        No
+        {{
+          cfbPostseasonFilter === "all"
+            ? "postseason"
+            : cfbPostseasonFilter === "cfp"
+              ? "CFP"
+              : "bowl"
+        }}
+        games found for this filter.
+      </p>
       <div
-        v-for="game in sortedGames"
+        v-for="game in visibleGames"
         :key="game.id"
         role="button"
         tabindex="0"
-        :aria-label="`${getTeamName(game, 'away')} at ${getTeamName(game, 'home')}`"
+        :aria-label="getScoreboardGameAriaLabel(game)"
         @click.stop="handleGameClick(game)"
         @keydown.enter.prevent="handleGameClick(game)"
         @keydown.space.prevent="handleGameClick(game)"
@@ -1284,7 +1363,7 @@
         <div
           class="flex items-center justify-between border-b border-zinc-800/60 pb-3 mb-3.5 text-xs"
         >
-          <div class="flex items-center gap-2">
+          <div class="flex min-w-0 items-center gap-2">
             <span
               v-if="getGameState(game) === 'in'"
               class="bg-red-600 text-white px-1.5 py-0.5 rounded font-black text-[10px] tracking-widest live-pulse"
@@ -1306,17 +1385,40 @@
               class="text-zinc-400 font-bold px-1.5 bg-zinc-950 rounded border border-zinc-800 text-[10px]"
               >{{ getNetwork(game) }}</span
             >
-            <span class="text-zinc-400 font-medium">{{
+            <span class="whitespace-nowrap text-zinc-400 font-medium">{{
               formatGameTime(game)
             }}</span>
           </div>
 
           <div
-            v-if="getSituation(game)"
-            class="text-amber-400 font-semibold tracking-tight bg-amber-500/10 px-2 py-0.5 rounded-full text-[11px]"
+            v-if="getSituation(game) || isCfbPostseason"
+            class="flex shrink-0 items-center gap-2"
           >
-            {{ getSituation(game) }}
+            <span
+              v-if="getSituation(game)"
+              class="text-amber-400 font-semibold tracking-tight bg-amber-500/10 px-2 py-0.5 rounded-full text-[11px]"
+            >
+              {{ getSituation(game) }}
+            </span>
+            <span
+              v-if="isCfbPostseason"
+              class="rounded px-1.5 py-0.5 font-black tracking-wide text-[10px]"
+              :class="getCfbPostseasonCategoryClass(game)"
+            >
+              {{ getCfbPostseasonCategoryLabel(game) }}
+            </span>
           </div>
+        </div>
+
+        <div
+          v-if="isCfbPostseason && getCfbPostseasonGameName(game)"
+          class="mb-3 flex flex-wrap items-center gap-2 text-[10px]"
+        >
+          <span
+            class="min-w-0 truncate font-medium text-white"
+          >
+            {{ getCfbPostseasonGameName(game) }}
+          </span>
         </div>
 
         <p
@@ -1610,6 +1712,24 @@
                 />
               </div>
             </div>
+
+            <p
+              v-if="modalCfbPostseasonDetails"
+              class="mb-4 flex flex-wrap items-center justify-center gap-2 text-center"
+            >
+              <span
+                class="rounded px-1.5 py-0.5 text-[10px] font-black tracking-wide"
+                :class="modalCfbPostseasonDetails.categoryClass"
+              >
+                {{ modalCfbPostseasonDetails.categoryLabel }}
+              </span>
+              <span
+                v-if="modalCfbPostseasonDetails.gameName"
+                class="text-xs font-semibold text-white"
+              >
+                {{ modalCfbPostseasonDetails.gameName }}
+              </span>
+            </p>
 
             <p
               v-if="modalView === 'game' && modalSeriesSummary"
@@ -2885,6 +3005,7 @@ import {
   reconcileAppSnapshot,
   readAppHistoryEntry,
   replaceAppHistoryEntry,
+  shouldSyncCfbPhaseOnLaunch,
 } from "./app/navigation.js";
 import {
   getTeamRecords,
@@ -2893,6 +3014,19 @@ import {
   getTeamScheduleSections,
   normalizeTeamDetails,
 } from "./domain/team.js";
+import {
+  filterCfbPostseasonGames,
+  formatCfbGameDate,
+  formatCfbGameHeaderTime,
+  formatCfbCalendarRange,
+  getAdjacentCfbWeek,
+  getCfbDefaultWeek,
+  getCfbPostseasonCategory,
+  getCfbPostseasonGameName,
+  getCfbSeasonTypeValue,
+  getCfbWeeks,
+  type CfbPostseasonFilter,
+} from "./domain/cfbCalendar.js";
 import { resolveLeague } from "./plugins/registry";
 import { useStandings } from "./composables/useStandings";
 import { useRefreshNotice } from "./composables/useRefreshNotice";
@@ -2975,6 +3109,7 @@ export default {
     const leagueBehavior = computed(() => resolveLeague(selectedLeague.value));
     const seasonType = ref(2);
     const week = ref(1);
+    const cfbPostseasonFilter = ref<CfbPostseasonFilter>("all");
     const selectedGroup = ref(defaultGroupForLeague(selectedLeague.value));
     const selectedDate = ref(new Date().toLocaleDateString("en-CA"));
     const mlbStatGroup = ref("batting");
@@ -3061,6 +3196,7 @@ export default {
         viewMode,
         week,
         seasonType,
+        cfbPostseasonFilter,
         selectedGroup,
         selectedDate,
       },
@@ -3069,6 +3205,7 @@ export default {
     );
     const {
       games,
+      calendar: cfbCalendar,
       loading,
       refreshing: scoreboardRefreshing,
       refreshFailed: scoreboardRefreshFailed,
@@ -3088,6 +3225,35 @@ export default {
         isDateLeague,
       },
       replaceCurrentNavigationEntry,
+    );
+    const cfbRegularSeasonType = computed(() =>
+      getCfbSeasonTypeValue(cfbCalendar.value, "regular", 2),
+    );
+    const cfbPostseasonType = computed(() =>
+      getCfbSeasonTypeValue(cfbCalendar.value, "postseason", 3),
+    );
+    const cfbPostseasonDateRange = computed(() => {
+      const postseason = cfbCalendar.value.find(
+        (entry) => entry.value === cfbPostseasonType.value,
+      );
+      if (!postseason) return "";
+      if (cfbPostseasonFilter.value === "all") {
+        return formatCfbCalendarRange(postseason);
+      }
+
+      const filterLabel = cfbPostseasonFilter.value === "cfp" ? "cfp" : "bowls";
+      const entry = postseason.entries.find(
+        (child) => child.label.toLowerCase() === filterLabel,
+      );
+      return formatCfbCalendarRange(entry ?? postseason);
+    });
+    const cfbRegularWeeks = computed(() =>
+      getCfbWeeks(cfbCalendar.value, cfbRegularSeasonType.value),
+    );
+    const isCfbPostseason = computed(
+      () =>
+        selectedLeague.value === "college-football" &&
+        seasonType.value === cfbPostseasonType.value,
     );
     const hasLiveScoreboardGame = computed(() =>
       games.value.some((game) => getGameStateUtil(game) === "in"),
@@ -3239,6 +3405,15 @@ export default {
         getSeriesSummary(summaryCompetition) ||
         getSeriesSummary(getFirstGameCompetition(selectedGame.value))
       );
+    });
+    const modalCfbPostseasonDetails = computed(() => {
+      const game = selectedGame.value;
+      if (!game || !isCfbPostseason.value) return null;
+      return {
+        categoryLabel: getCfbPostseasonCategoryLabel(game),
+        categoryClass: getCfbPostseasonCategoryClass(game),
+        gameName: getCfbPostseasonGameName(game),
+      };
     });
     const selectedTeam = computed<TeamChoice>(() => {
       const side = selectedTeamSide.value;
@@ -3419,6 +3594,10 @@ export default {
       if (snapshot !== entry.snapshot) {
         replaceAppHistoryEntry(window.history, snapshot);
       }
+      const isCfbAppLaunch = shouldSyncCfbPhaseOnLaunch(
+        snapshot.league,
+        isInitialLoad,
+      );
       invalidateScoreboard();
       resetStandings();
       invalidateGameDetails();
@@ -3427,6 +3606,9 @@ export default {
       viewMode.value = snapshot.view;
       week.value = snapshot.week;
       seasonType.value = snapshot.seasonType;
+      cfbPostseasonFilter.value = isCfbAppLaunch
+        ? "all"
+        : (snapshot.cfbPostseasonFilter ?? "all");
       selectedGroup.value = snapshot.selectedGroup;
       selectedDate.value = snapshot.selectedDate;
       modalData.value = null;
@@ -3440,11 +3622,21 @@ export default {
       const pendingRequests: Promise<unknown>[] = [];
       if (snapshot.view === "scoreboard" || snapshot.view === "tv-lineup") {
         pendingRequests.push(
-          fetchScoreboard(isInitialLoad && !hasSavedNavigation, isInitialLoad),
+          fetchScoreboard(
+            isInitialLoad && (!hasSavedNavigation || isCfbAppLaunch),
+            isInitialLoad && !hasSavedNavigation,
+          ),
         );
       }
       if (snapshot.view === "standings") pendingRequests.push(fetchStandings());
       if (snapshot.view === "my-teams") pendingRequests.push(loadMyTeams(true));
+      if (
+        isCfbAppLaunch &&
+        snapshot.view !== "scoreboard" &&
+        snapshot.view !== "tv-lineup"
+      ) {
+        pendingRequests.push(fetchScoreboard(true, false));
+      }
       if (snapshot.modal?.type === "game") {
         openModal({ id: snapshot.modal.eventId }, { pushHistory: false });
       } else if (snapshot.modal?.type === "team") {
@@ -3688,27 +3880,98 @@ export default {
       openModal(asObject(game.rawEvent) as ScoreboardEvent);
     };
 
+    const getNextWeek = (amount: number): number | undefined => {
+      if (
+        selectedLeague.value === "college-football" &&
+        seasonType.value === cfbRegularSeasonType.value &&
+        cfbRegularWeeks.value.length > 0
+      ) {
+        return getAdjacentCfbWeek(
+          cfbRegularWeeks.value,
+          week.value,
+          amount,
+        );
+      }
+
+      const nextWeek = week.value + amount;
+      return nextWeek >= 1 ? nextWeek : undefined;
+    };
+    const canAdjustWeek = (amount: number) => getNextWeek(amount) !== undefined;
+
     const adjustWeek = (amount: number) => {
-      if (week.value + amount < 1) return;
-      week.value += amount;
+      const nextWeek = getNextWeek(amount);
+      if (nextWeek === undefined) return;
+      week.value = nextWeek;
       pushNavigationEntry();
       triggerImmediateFetch();
     };
 
     const setSeasonType = (type: number) => {
-      if (seasonType.value === type && week.value === 1) return;
+      const defaultWeek =
+        selectedLeague.value === "college-football"
+          ? (getCfbDefaultWeek(cfbCalendar.value, type) ?? 1)
+          : 1;
+      if (seasonType.value === type && week.value === defaultWeek) return;
       seasonType.value = type;
-      week.value = 1;
+      week.value = defaultWeek;
+      if (
+        selectedLeague.value === "college-football" &&
+        type === cfbPostseasonType.value
+      ) {
+        cfbPostseasonFilter.value = "all";
+      }
       pushNavigationEntry();
       triggerImmediateFetch();
+    };
+
+    const setCfbPostseasonFilter = (filter: CfbPostseasonFilter) => {
+      if (!isCfbPostseason.value || cfbPostseasonFilter.value === filter) return;
+      cfbPostseasonFilter.value = filter;
+      pushNavigationEntry();
+    };
+    const getCfbPostseasonCategoryLabel = (game: ScoreboardEvent) => {
+      const category = getCfbPostseasonCategory(game);
+      return category === "cfp"
+        ? "CFP PLAYOFF"
+        : category === "bowl"
+          ? "BOWL"
+          : "POSTSEASON";
+    };
+    const getCfbPostseasonCategoryClass = (game: ScoreboardEvent) => {
+      const category = getCfbPostseasonCategory(game);
+      return category === "cfp"
+        ? "bg-violet-500/10 text-violet-300"
+        : category === "bowl"
+          ? "bg-amber-500/10 text-amber-300"
+          : "bg-zinc-800 text-zinc-300";
+    };
+    const getScoreboardGameAriaLabel = (game: ScoreboardEvent) => {
+      const matchup = `${getTeamNameUtil(game, "away")} at ${getTeamNameUtil(game, "home")}`;
+      if (!isCfbPostseason.value) return matchup;
+      return [
+        matchup,
+        formatCfbGameDate(game.date),
+        getCfbPostseasonCategoryLabel(game),
+        getCfbPostseasonGameName(game),
+      ]
+        .filter(Boolean)
+        .join(", ");
     };
 
     const sortedGames = computed(() =>
       sortGamesUtil(games.value, selectedLeague.value),
     );
+    const visibleGames = computed(() =>
+      isCfbPostseason.value
+        ? filterCfbPostseasonGames(
+            sortedGames.value,
+            cfbPostseasonFilter.value,
+          )
+        : sortedGames.value,
+    );
     const tvLineup = computed(() =>
       getTvLineupLayoutUtil(
-        sortedGames.value,
+        visibleGames.value,
         selectedLeague.value,
         seasonType.value,
         isDateLeague.value
@@ -3746,7 +4009,13 @@ export default {
     const getSeriesSummary = (competition: unknown) =>
       getSeriesSummaryUtil(competition);
     const getNetwork = (game: ScoreboardEvent) => getNetworkUtil(game);
-    const formatGameTime = (game: ScoreboardEvent) => formatGameTimeUtil(game);
+    const formatGameTime = (game: ScoreboardEvent) => {
+      const time = formatGameTimeUtil(game);
+      if (!isCfbPostseason.value || getGameStateUtil(game) !== "pre") {
+        return time;
+      }
+      return formatCfbGameHeaderTime(game.date, time);
+    };
     const getTeamName = (game: ScoreboardEvent, type: HomeAway) =>
       getTeamNameUtil(game, type);
     const getTeamLogo = (game: ScoreboardEvent, type: HomeAway) =>
@@ -3761,7 +4030,7 @@ export default {
     onMounted(async () => {
       window.addEventListener("popstate", handlePopState);
       dashboardPoller.start();
-      await restoreNavigationEntry(initialNavigationEntry, !hasSavedNavigation);
+      await restoreNavigationEntry(initialNavigationEntry, true);
       void checkForUpdates(true);
     });
 
@@ -3888,6 +4157,7 @@ export default {
       teamScheduleGroups,
       teamNextGame,
       sortedGames,
+      visibleGames,
       tvLineup,
       tvLineupScrollLeft,
       handleTvLineupScroll,
@@ -3900,7 +4170,9 @@ export default {
       playerBoxScore,
       switchTab,
       adjustWeek,
+      canAdjustWeek,
       setSeasonType,
+      setCfbPostseasonFilter,
       triggerImmediateFetch,
       handleGroupChange,
       handleDateChange,
@@ -3911,10 +4183,22 @@ export default {
       getGameState,
       getSeriesSummary,
       modalSeriesSummary,
+      modalCfbPostseasonDetails,
       getSituation,
       hasPossession,
       getNetwork,
       formatGameTime,
+      formatCfbGameDate,
+      isCfbPostseason,
+      cfbPostseasonFilter,
+      cfbRegularSeasonType,
+      cfbPostseasonType,
+      cfbPostseasonDateRange,
+      getCfbPostseasonCategory,
+      getCfbPostseasonCategoryLabel,
+      getCfbPostseasonCategoryClass,
+      getCfbPostseasonGameName,
+      getScoreboardGameAriaLabel,
       getTeamName,
       getTeamLogo,
       getTeamScore,
