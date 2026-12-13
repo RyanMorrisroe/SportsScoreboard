@@ -14,9 +14,33 @@ export function resolveFixture(requestUrl, fixtures) {
 
 export const captureTime = "2025-03-20T20:00:00Z";
 export const captureScenarios = [
-  "Scoreboard_CFB", "Scoreboard_NFL", "Scoreboard_MLB", "Scoreboard_NBA", "Scoreboard_CBB", "Scoreboard_CBB_Conference", "Scoreboard_NHL",
+  "Scoreboard_CFB", "Scoreboard_CFB_Postseason", "Game_CFB_Postseason", "Game_CFP_Postseason",
+  "Scoreboard_NFL", "Scoreboard_MLB", "Scoreboard_NBA", "Scoreboard_CBB", "Scoreboard_CBB_Conference", "Scoreboard_NHL",
   "TV_Lineup", "Standings", "My_Teams", "Settings_Sports", "Settings_Favorites", "Game_Pregame",
   "Game_Stats", "Game_Flow", "Game_Timeline", "Game_Scoring", "Game_Box_Score", "Game_Matchup", "Team_Overview", "Team_Schedule", "Football_Drive", "Baseball_Stats", "Baseball_Pitching",
+];
+
+const cfbCalendar = [
+  {
+    label: "Regular Season",
+    value: "2",
+    startDate: "2026-08-29T04:00:00Z",
+    endDate: "2026-12-13T04:59:00Z",
+    entries: Array.from({ length: 15 }, (_, index) => ({
+      label: `Week ${index + 1}`,
+      value: String(index + 1),
+    })),
+  },
+  {
+    label: "Postseason",
+    value: "3",
+    startDate: "2026-12-13T05:00:00Z",
+    endDate: "2027-01-28T04:59:00Z",
+    entries: [
+      { label: "Bowls", value: "1", detail: "Dec 13-Jan 27" },
+      { label: "CFP", value: "999", detail: "Dec 18-Jan 28" },
+    ],
+  },
 ];
 
 export function createCaptureFixtures(samples) {
@@ -100,13 +124,57 @@ export function createCaptureFixtures(samples) {
       return event;
     })];
     const base = `/apis/site/v2/sports/${sport}/${league}`;
+    const cfbPostseasonEvents = [];
+    if (league === "college-football") {
+      const makePostseasonEvent = (source, id, title, date, type, network) => {
+        const event = structuredClone(source);
+        event.id = id;
+        event.date = date;
+        event.status = { type: { state: "pre", detail: "Scheduled", shortDetail: "Scheduled" } };
+        const competition = event.competitions[0];
+        competition.date = date;
+        competition.status = structuredClone(event.status);
+        competition.type = { abbreviation: type };
+        competition.notes = [{ headline: title }];
+        competition.broadcasts = [{ names: [network] }];
+        for (const competitor of competition.competitors) {
+          delete competitor.score;
+          delete competitor.winner;
+        }
+        return event;
+      };
+      cfbPostseasonEvents.push(
+        makePostseasonEvent(events[1], "cfb-bowl-current-week", "IS4S Salute to Veterans Bowl", "2026-12-15T21:30:00Z", "Bowl Game", "ESPN"),
+        makePostseasonEvent(events[2], "cfb-bowl-next-week", "Frisco Football Classic", "2026-12-20T21:30:00Z", "Bowl Game", "ESPN"),
+        makePostseasonEvent(baseEvent, "cfb-cfp-next-week", "College Football Playoff First Round", "2026-12-21T00:00:00Z", "Major Bowl", "ESPN"),
+      );
+      add(`${base}/scoreboard`, {
+        events: cfbPostseasonEvents,
+        week: { number: 1 },
+        season: { type: 3 },
+        leagues: [{ slug: league, calendar: structuredClone(cfbCalendar) }],
+      }, { seasontype: "3" });
+    }
     if (league === "mens-college-basketball") add(`${base}/scoreboard`, { events: [events[1]] }, { groups: "2" });
-    add(`${base}/scoreboard`, { events, week: { number: 12 }, season: { type: 2 } });
-    for (const event of events) {
+    add(`${base}/scoreboard`, {
+      events,
+      week: { number: 12 },
+      season: { type: 2 },
+      ...(league === "college-football"
+        ? { leagues: [{ slug: league, calendar: structuredClone(cfbCalendar) }] }
+        : {}),
+    });
+    for (const event of [...events, ...cfbPostseasonEvents]) {
       const eventSummary = structuredClone(summary);
       eventSummary.header.competitions[0].status = event.status;
       eventSummary.header.competitions[0].date = event.date;
       eventSummary.header.competitions[0].competitors = event.competitions[0].competitors;
+      if (event.competitions[0].type) {
+        eventSummary.header.competitions[0].type = event.competitions[0].type;
+      }
+      if (event.competitions[0].notes) {
+        eventSummary.header.competitions[0].notes = structuredClone(event.competitions[0].notes);
+      }
       add(`${base}/summary`, eventSummary, { event: event.id });
     }
     for (const event of events.slice(1)) {

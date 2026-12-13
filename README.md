@@ -33,6 +33,9 @@ These responsive browser captures use curated sample data, including synthetic s
 | View                           | Desktop                                                                              | Mobile                                                                             |
 | ------------------------------ | ------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------- |
 | College football               | ![College football desktop](docs/screenshots/Desktop_Scoreboard_CFB.png)             | ![College football mobile](docs/screenshots/Mobile_Scoreboard_CFB.png)             |
+| CFB postseason                 | ![CFB postseason desktop](docs/screenshots/Desktop_Scoreboard_CFB_Postseason.png)     | ![CFB postseason mobile](docs/screenshots/Mobile_Scoreboard_CFB_Postseason.png)     |
+| CFB postseason game details    | ![CFB postseason details desktop](docs/screenshots/Desktop_Game_CFB_Postseason.png)  | ![CFB postseason details mobile](docs/screenshots/Mobile_Game_CFB_Postseason.png)   |
+| CFP playoff game details       | ![CFP details desktop](docs/screenshots/Desktop_Game_CFP_Postseason.png)              | ![CFP details mobile](docs/screenshots/Mobile_Game_CFP_Postseason.png)              |
 | NFL                            | ![NFL desktop](docs/screenshots/Desktop_Scoreboard_NFL.png)                          | ![NFL mobile](docs/screenshots/Mobile_Scoreboard_NFL.png)                          |
 | MLB                            | ![MLB desktop](docs/screenshots/Desktop_Scoreboard_MLB.png)                          | ![MLB mobile](docs/screenshots/Mobile_Scoreboard_MLB.png)                          |
 | NBA                            | ![NBA desktop](docs/screenshots/Desktop_Scoreboard_NBA.png)                          | ![NBA mobile](docs/screenshots/Mobile_Scoreboard_NBA.png)                          |
