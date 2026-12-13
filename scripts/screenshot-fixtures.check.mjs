@@ -47,6 +47,21 @@ test("every league has coherent scoreboard, summary, and favorite schedule fixtu
     assert.equal(schedule.events.length, 3);
     assert.throws(() => resolveFixture(`${base}/summary?event=unknown`, captureFixtures), /No screenshot fixture/);
   }
+  const cfbBase = "https://site.api.espn.com/apis/site/v2/sports/football/college-football";
+  const postseason = resolveFixture(`${cfbBase}/scoreboard?seasontype=3&week=1`, captureFixtures);
+  assert.equal(postseason.season.type, 3);
+  assert.deepEqual(
+    postseason.events.map((event) => event.competitions[0].notes[0].headline),
+    [
+      "IS4S Salute to Veterans Bowl",
+      "Frisco Football Classic",
+      "College Football Playoff First Round",
+    ],
+  );
+  for (const event of postseason.events) {
+    const summary = resolveFixture(`${cfbBase}/summary?event=${event.id}`, captureFixtures);
+    assert.equal(summary.header.competitions[0].notes[0].headline, event.competitions[0].notes[0].headline);
+  }
   const cbbBase = "https://site.api.espn.com/apis/site/v2/sports/basketball/mens-college-basketball";
   const acc = resolveFixture(`${cbbBase}/scoreboard?groups=2`, captureFixtures);
   assert.equal(acc.events.length, 1);

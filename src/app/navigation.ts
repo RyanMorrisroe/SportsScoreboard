@@ -1,5 +1,6 @@
 import { LEAGUE_IDS } from "./leagues";
 import type { LeagueId } from "../plugins/registry";
+import type { CfbPostseasonFilter } from "../domain/cfbCalendar";
 
 const HISTORY_STATE_KEY = "__sportsScoreboard";
 const HISTORY_STATE_VERSION = 1;
@@ -9,6 +10,13 @@ export type AppView = "scoreboard" | "standings" | "tv-lineup" | "my-teams";
 
 export function getDefaultAppView(showMyTeams: boolean): AppView {
   return showMyTeams ? "my-teams" : "scoreboard";
+}
+
+export function shouldSyncCfbPhaseOnLaunch(
+  league: string,
+  isAppLaunch: boolean,
+): boolean {
+  return isAppLaunch && league === "college-football";
 }
 
 export function shouldFetchScoreboardForSportSelection(
@@ -57,6 +65,7 @@ export interface AppSnapshot {
   seasonType: number;
   selectedGroup: string;
   selectedDate: string;
+  cfbPostseasonFilter?: CfbPostseasonFilter;
   modal: AppModalSnapshot;
 }
 
@@ -110,6 +119,7 @@ function isValidModal(modal: unknown): modal is AppModalSnapshot {
 
 function isValidSnapshot(snapshot: unknown): snapshot is AppSnapshot {
   if (!isObject(snapshot)) return false;
+  const cfbPostseasonFilter = snapshot.cfbPostseasonFilter;
   return (
     typeof snapshot.league === "string" &&
     SUPPORTED_LEAGUES.has(snapshot.league) &&
@@ -121,6 +131,10 @@ function isValidSnapshot(snapshot: unknown): snapshot is AppSnapshot {
     Number.isInteger(snapshot.seasonType) &&
     typeof snapshot.selectedGroup === "string" &&
     typeof snapshot.selectedDate === "string" &&
+    (cfbPostseasonFilter === undefined ||
+      cfbPostseasonFilter === "all" ||
+      cfbPostseasonFilter === "bowls" ||
+      cfbPostseasonFilter === "cfp") &&
     isValidModal(snapshot.modal)
   );
 }

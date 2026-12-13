@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url";
 import { captureScenarios, captureTime, createCaptureFixtures, resolveFixture } from "./screenshot-fixtures.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const cfbPostseasonCaptureTime = "2026-12-13T17:00:00Z";
 const fixtureDir = path.join(root, "tests", "fixtures", "espn");
 const readFixture = async (name) => JSON.parse(await readFile(path.join(fixtureDir, `${name}.json`), "utf8"));
 const samples = Object.fromEntries(await Promise.all([
@@ -37,7 +38,8 @@ try {
     const context = await browser.newContext({ viewport, deviceScaleFactor, locale: "en-US", timezoneId: "America/New_York", reducedMotion: "reduce" });
     await context.addInitScript(({ preferences, captureTime }) => {
       const RealDate = Date;
-      const fixedTime = RealDate.parse(captureTime);
+      let fixedTime = RealDate.parse(captureTime);
+      globalThis.__setScreenshotCaptureTime = (value) => { fixedTime = RealDate.parse(value); };
       globalThis.Date = class extends RealDate {
         constructor(...args) { super(...(args.length ? args : [fixedTime])); }
         static now() { return fixedTime; }
@@ -89,6 +91,25 @@ try {
     for (const [tab, name] of [["CFB", "Scoreboard_CFB"], ["NFL", "Scoreboard_NFL"], ["MLB", "Scoreboard_MLB"], ["NBA", "Scoreboard_NBA"], ["CBB", "Scoreboard_CBB"], ["NHL", "Scoreboard_NHL"]]) {
       await selectLeague(tab);
       await capture(name);
+      if (tab === "CFB") {
+        await page.evaluate((time) => globalThis.__setScreenshotCaptureTime(time), cfbPostseasonCaptureTime);
+        await page.getByRole("button", { name: "POST", exact: true }).click();
+        const bowl = page.getByRole("button", { name: /IS4S Salute to Veterans Bowl/ });
+        await bowl.waitFor();
+        await capture("Scoreboard_CFB_Postseason");
+        await bowl.click();
+        const gameViews = page.getByRole("tablist", { name: "Game center views" });
+        await gameViews.getByRole("tab", { name: "MATCHUP" }).waitFor();
+        await page.getByText("IS4S Salute to Veterans Bowl", { exact: true }).last().waitFor();
+        await capture("Game_CFB_Postseason", gameViews);
+        await page.getByRole("button", { name: /CLOSE WINDOW/ }).click();
+        await page.getByRole("button", { name: /College Football Playoff First Round/ }).click();
+        await gameViews.getByRole("tab", { name: "MATCHUP" }).waitFor();
+        await page.getByText("College Football Playoff First Round", { exact: true }).last().waitFor();
+        await capture("Game_CFP_Postseason", gameViews);
+        await page.getByRole("button", { name: /CLOSE WINDOW/ }).click();
+        await page.evaluate((time) => globalThis.__setScreenshotCaptureTime(time), captureTime);
+      }
       if (tab === "CBB") {
         await Promise.all([
           page.waitForResponse((response) => response.url().includes("mens-college-basketball/scoreboard") && new URL(response.url()).searchParams.get("groups") === "2"),

@@ -9,6 +9,13 @@ import { isBeforeFootballWeekStart } from "../app/scoreboard";
 import { useCacheProvenance } from "./useCacheProvenance";
 import type { LeagueId } from "../plugins/registry";
 import { resolveLeague } from "../plugins/registry";
+import {
+  getCfbCalendar,
+  getCfbDefaultWeek,
+  getCfbDisplaySeasonType,
+  getCfbWeeks,
+  type CfbCalendarEntry,
+} from "../domain/cfbCalendar";
 
 interface ScoreboardSelection {
   selectedLeague: Ref<LeagueId>;
@@ -63,6 +70,7 @@ export function useScoreboard(
   dependencies: Partial<ScoreboardDependencies> = {},
 ) {
   const games = ref<ScoreboardEvent[]>([]);
+  const calendar = ref<CfbCalendarEntry[]>([]);
   const loading = ref(false);
   const refreshing = ref(false);
   const refreshFailed = ref(false);
@@ -125,6 +133,9 @@ export function useScoreboard(
       if (requestUrl !== hydratedRequestUrl) {
         provenance.clear();
         lastSuccessfulRefreshAt.value = null;
+        if (selection.selectedLeague.value !== "college-football") {
+          calendar.value = [];
+        }
         let cachedEvents: unknown[] | null = null;
         let hasCachedSnapshot = false;
         try {
@@ -133,6 +144,9 @@ export function useScoreboard(
             hasCachedSnapshot = true;
             provenance.markCached(cachedResponse.savedAt);
             const cachedData = asObject(cachedResponse.value);
+            if (selection.selectedLeague.value === "college-football") {
+              calendar.value = getCfbCalendar(cachedResponse.value);
+            }
             cachedEvents = Array.isArray(cachedData.events)
               ? cachedData.events
               : [];
@@ -192,6 +206,10 @@ export function useScoreboard(
         if (currentRequestId !== requestId) return;
       }
 
+      calendar.value =
+        selection.selectedLeague.value === "college-football"
+          ? getCfbCalendar(data)
+          : [];
       games.value = Array.isArray(data.events)
         ? data.events.flatMap((event) => {
             const normalizedEvent = normalizeEvent(event);
@@ -212,11 +230,37 @@ export function useScoreboard(
       ) {
         resolvedWeekLeagues.add(selection.selectedLeague.value);
       }
-      if (isInitialBoot && !selection.isDateLeague.value && finalResponseWeek) {
-        selection.week.value = initialWeek ?? finalResponseWeek;
-        const seasonType = asFiniteNumber(asObject(data.season).type);
-        if (seasonType) selection.seasonType.value = seasonType;
-        replaceCurrentNavigationEntry();
+      if (isInitialBoot && !selection.isDateLeague.value) {
+        let nextSeasonType = asFiniteNumber(asObject(data.season).type);
+        if (selection.selectedLeague.value === "college-football") {
+          nextSeasonType = getCfbDisplaySeasonType(
+            nextSeasonType,
+            calendar.value,
+          );
+        }
+        if (nextSeasonType !== undefined) {
+          selection.seasonType.value = nextSeasonType;
+        }
+
+        let nextWeek = initialWeek ?? finalResponseWeek;
+        if (selection.selectedLeague.value === "college-football") {
+          const validWeeks = getCfbWeeks(
+            calendar.value,
+            selection.seasonType.value,
+          );
+          if (
+            validWeeks.length > 0 &&
+            !validWeeks.some((entry) => entry.value === nextWeek)
+          ) {
+            nextWeek =
+              getCfbDefaultWeek(calendar.value, selection.seasonType.value) ??
+              nextWeek;
+          }
+        }
+        if (nextWeek !== undefined) selection.week.value = nextWeek;
+        if (nextSeasonType !== undefined || nextWeek !== undefined) {
+          replaceCurrentNavigationEntry();
+        }
       }
     } catch (error) {
       if (currentRequestId === requestId) {
@@ -243,6 +287,7 @@ export function useScoreboard(
 
   return {
     games,
+    calendar,
     loading,
     refreshing,
     refreshFailed,

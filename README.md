@@ -8,7 +8,8 @@ A static, responsive sports scoreboard dashboard powered by ESPN's public site A
 - TV Lineup view with network rows, estimated game windows, and live scores/status
 - Cross-league My Teams view for favorite teams' live/upcoming games and their latest result from the prior seven days, refreshed while selected and when returning to the app
 - Standings view for each supported league, showing ESPN-provided groupings and statistics
-- Football week and season-type controls
+- CFB phase-aware controls with calendar-bounded regular-season weeks and All/Bowls/CFP postseason filters
+- NFL week and season-type controls
 - Calendar date selection for MLB, NBA, NCAA men's basketball, and NHL
 - NCAA men's basketball conference filtering and two-half game scoring
 - Live, upcoming, and completed game views
@@ -32,6 +33,9 @@ These responsive browser captures use curated sample data, including synthetic s
 | View                           | Desktop                                                                              | Mobile                                                                             |
 | ------------------------------ | ------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------- |
 | College football               | ![College football desktop](docs/screenshots/Desktop_Scoreboard_CFB.png)             | ![College football mobile](docs/screenshots/Mobile_Scoreboard_CFB.png)             |
+| CFB postseason                 | ![CFB postseason desktop](docs/screenshots/Desktop_Scoreboard_CFB_Postseason.png)     | ![CFB postseason mobile](docs/screenshots/Mobile_Scoreboard_CFB_Postseason.png)     |
+| CFB postseason game details    | ![CFB postseason details desktop](docs/screenshots/Desktop_Game_CFB_Postseason.png)  | ![CFB postseason details mobile](docs/screenshots/Mobile_Game_CFB_Postseason.png)   |
+| CFP playoff game details       | ![CFP details desktop](docs/screenshots/Desktop_Game_CFP_Postseason.png)              | ![CFP details mobile](docs/screenshots/Mobile_Game_CFP_Postseason.png)              |
 | NFL                            | ![NFL desktop](docs/screenshots/Desktop_Scoreboard_NFL.png)                          | ![NFL mobile](docs/screenshots/Mobile_Scoreboard_NFL.png)                          |
 | MLB                            | ![MLB desktop](docs/screenshots/Desktop_Scoreboard_MLB.png)                          | ![MLB mobile](docs/screenshots/Mobile_Scoreboard_MLB.png)                          |
 | NBA                            | ![NBA desktop](docs/screenshots/Desktop_Scoreboard_NBA.png)                          | ![NBA mobile](docs/screenshots/Mobile_Scoreboard_NBA.png)                          |
@@ -98,7 +102,7 @@ Standings:
 https://site.api.espn.com/apis/v2/sports/{sport}/{league}/standings
 ```
 
-College Football and NFL use the `football` sport path. MLB uses `baseball`, NBA and NCAA men's basketball use `basketball`, and NHL uses `hockey`. Date-based leagues send the selected date as `dates=YYYYMMDD`; NCAA men's basketball can combine this with `groups={conferenceId}`. Football uses week and season-type parameters. NCAA men's basketball uses two regulation halves and labels overtime periods after the second half.
+College Football and NFL use the `football` sport path. MLB uses `baseball`, NBA and NCAA men's basketball use `basketball`, and NHL uses `hockey`. Date-based leagues send the selected date as `dates=YYYYMMDD`; NCAA men's basketball can combine this with `groups={conferenceId}`. Football uses week and season-type parameters. CFB follows ESPN's current phase on each fresh launch, limits regular-season navigation to the weeks in ESPN's embedded scoreboard calendar, and defaults postseason to All with Bowl/CFP filters. Postseason cards and game details show the Bowl/CFP descriptor and ESPN's competition note; cards add the numeric date to header times for games beyond the current week. NCAA men's basketball uses two regulation halves and labels overtime periods after the second half.
 Standings use ESPN's v2 Site API endpoint, whose response contains league-specific groups and team statistics. NCAA men's basketball uses a static list of ESPN conference IDs, defaults to ESPN's date scoreboard response for Top 25 games, and fetches standings by conference to avoid oversized all-conference responses. Its favorite-team picker uses the bounded ESPN team directory instead of standings. Other leagues may expose additional standings levels through a `group` query parameter; the app follows those IDs and renders each league's hierarchy without assuming every sport uses the same conference or division structure.
 
 ## Project Structure
